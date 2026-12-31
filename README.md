@@ -54,6 +54,9 @@ $ ./sshamble badkeys-update
 
 ## Usage
 
+Scan checks must match both `--checks` and `--categories`; specifying a category
+does not enable checks omitted from `--checks`.
+
 ```console
 $ ./sshamble -h
 

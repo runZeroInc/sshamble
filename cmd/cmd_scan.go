@@ -167,6 +167,29 @@ func (conf *ScanConfig) IsCheckEnabled(check string) bool {
 	return enabled
 }
 
+func (conf *ScanConfig) selectChecks(checks, categories string) {
+	enabledChecks := make(map[string]struct{})
+	for v := range strings.SplitSeq(checks, ",") {
+		v = strings.ToLower(strings.TrimSpace(v))
+		enabledChecks[v] = struct{}{}
+	}
+	enabledCategories := make(map[string]struct{})
+	for v := range strings.SplitSeq(categories, ",") {
+		v = strings.ToLower(strings.TrimSpace(v))
+		enabledCategories[v] = struct{}{}
+	}
+	conf.EnabledChecks = make(map[string]struct{})
+	for _, v := range Checks {
+		if _, ok := enabledCategories[v.Category]; !ok {
+			continue
+		}
+		if _, ok := enabledChecks[v.Name]; !ok {
+			continue
+		}
+		conf.EnabledChecks[v.Name] = struct{}{}
+	}
+}
+
 func runScan(cmd *cobra.Command, args []string) {
 	var err error
 
@@ -223,30 +246,10 @@ func runScan(cmd *cobra.Command, args []string) {
 	}
 
 	// Parse the check lists and categories
-	enabledChecks := make(map[string]struct{})
-	for v := range strings.SplitSeq(gEnabledChecks, ",") {
-		v = strings.ToLower(strings.TrimSpace(v))
-		enabledChecks[v] = struct{}{}
-	}
-	enabledCategories := make(map[string]struct{})
-	for v := range strings.SplitSeq(gEnabledCategories, ",") {
-		v = strings.ToLower(strings.TrimSpace(v))
-		enabledCategories[v] = struct{}{}
-	}
-	allowedChecks := []string{}
-	for _, v := range Checks {
-		if _, ok := enabledCategories[v.Category]; !ok {
-			continue
-		}
-		if _, ok := enabledChecks[v.Name]; !ok {
-			continue
-		}
-		allowedChecks = append(allowedChecks, v.Name)
-	}
-	if len(allowedChecks) == 0 {
+	conf.selectChecks(gEnabledChecks, gEnabledCategories)
+	if len(conf.EnabledChecks) == 0 {
 		conf.Logger.Fatalf("no checks are enabled")
 	}
-	conf.EnabledChecks = enabledChecks
 
 	if (gInputTargets == "-" || gInputTargets == "stdin") && gInteract != "none" {
 		conf.Logger.Fatalf("unable to read targets from stdin while interact is enabled")
